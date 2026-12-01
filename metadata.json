@@ -1,0 +1,8 @@
+{
+  "name": "Draftline",
+  "description": "Infinite whiteboard and flowchart studio with stylus drawing, snapping connectors, PNG/JPEG/PDF export, and Google Drive folder sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
