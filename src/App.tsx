@@ -830,15 +830,15 @@ export default function App() {
   };
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="relative h-dvh w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       {/* Top Studio Bar */}
-      <header className="fixed top-0 left-0 right-0 z-30 h-14 px-4 flex items-center justify-between gap-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+      <header className="fixed top-0 left-0 right-0 z-30 h-12 [@media(min-height:560px)]:h-14 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:px-4 flex items-center justify-between gap-2 sm:gap-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
         {/* Left: Wordmark + Editable Document Title */}
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
+          <span className="font-display text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
             Draftline
           </span>
-          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+          <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
             /
           </span>
           <input
@@ -846,7 +846,7 @@ export default function App() {
             aria-label="Board title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="min-w-[120px] max-w-[260px] rounded-md px-2 py-1 text-sm font-medium text-slate-800 dark:text-slate-100 bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 truncate"
+            className="min-w-[56px] w-full max-w-[130px] sm:max-w-[260px] rounded-md px-1.5 sm:px-2 py-1 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 truncate"
           />
           <span className="hidden md:inline text-xs text-slate-400 dark:text-slate-500 whitespace-nowrap truncate max-w-[220px]">
             {accessToken && !needsAuth
@@ -856,25 +856,33 @@ export default function App() {
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={handleNewBoard}
             title="New Blank Board"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 sm:px-3 min-h-[36px] py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
           >
-            <FilePlus2 className="h-3.5 w-3.5" />
+            <FilePlus2 className="h-3.5 w-3.5 shrink-0" />
             <span>New</span>
           </button>
 
           <button
             type="button"
             onClick={() => setDriveModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
+            title="Google Drive Storage"
+            className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 sm:px-3 min-h-[36px] py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
           >
-            <Cloud className="h-3.5 w-3.5 text-blue-600" />
-            <span>
-              {accessToken && !needsAuth ? selectedDriveFolder.name : 'Google Drive'}
+            <Cloud className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+            <span className="max-w-[72px] sm:max-w-[160px] truncate">
+              {accessToken && !needsAuth ? (
+                selectedDriveFolder.name
+              ) : (
+                <>
+                  <span className="sm:hidden">Drive</span>
+                  <span className="hidden sm:inline">Google Drive</span>
+                </>
+              )}
             </span>
           </button>
 
@@ -883,26 +891,28 @@ export default function App() {
               type="button"
               onClick={handleQuickSave}
               disabled={isQuickSaving}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-3 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+              title="Save to Google Drive"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-2.5 sm:px-3 min-h-[36px] py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
             >
-              <Save className="h-3.5 w-3.5" />
-              <span>{isQuickSaving ? 'Saving...' : 'Save to Drive'}</span>
+              <Save className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">{isQuickSaving ? '...' : 'Save'}</span>
+              <span className="hidden sm:inline">{isQuickSaving ? 'Saving...' : 'Save to Drive'}</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setExportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 dark:hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg bg-slate-900 dark:bg-blue-600 px-2.5 sm:px-3.5 min-h-[36px] py-1.5 text-xs font-medium text-white hover:bg-slate-800 dark:hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5 shrink-0" />
             <span>Export</span>
           </button>
         </div>
       </header>
 
       {/* Main Infinite Canvas */}
-      <main className="h-full w-full pt-14">
+      <main className="h-full w-full pt-12 [@media(min-height:560px)]:pt-14">
         <BoardCanvas
           elements={elements}
           selectedIds={selectedIds}
@@ -954,15 +964,16 @@ export default function App() {
       />
 
       {/* Bottom-Left Canvas Controls */}
-      <div className="fixed bottom-4 left-4 z-30 flex items-center gap-1 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-lg p-1">
+      <div className="fixed bottom-[max(0.625rem,env(safe-area-inset-bottom))] sm:bottom-4 left-[max(0.625rem,env(safe-area-inset-left))] sm:left-4 z-30 flex items-center gap-0.5 sm:gap-1 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-lg p-1">
         <button
           type="button"
           onClick={cycleGridStyle}
           title={`Grid: ${gridStyle}`}
-          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+          aria-label={`Grid style: ${gridStyle}`}
+          className="flex items-center justify-center gap-1.5 rounded-lg min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
         >
-          <Grid3X3 className="h-3.5 w-3.5" />
-          <span className="capitalize">{gridStyle}</span>
+          <Grid3X3 className="h-3.5 w-3.5 shrink-0" />
+          <span className="hidden sm:inline capitalize">{gridStyle}</span>
         </button>
 
         <button
@@ -970,14 +981,15 @@ export default function App() {
           onClick={() => setSnapToShapes((s) => !s)}
           aria-pressed={snapToShapes}
           title="Snap arrows and align shapes"
-          className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+          aria-label="Toggle shape snapping"
+          className={`flex items-center justify-center gap-1.5 rounded-lg min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 px-2 sm:px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
             snapToShapes
               ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
-          <Magnet className="h-3.5 w-3.5" />
-          <span>Snap</span>
+          <Magnet className="h-3.5 w-3.5 shrink-0" />
+          <span className="hidden sm:inline">Snap</span>
         </button>
 
         <button
@@ -985,7 +997,7 @@ export default function App() {
           onClick={() => setDarkCanvas((d) => !d)}
           title={darkCanvas ? 'Switch to light canvas' : 'Switch to dark canvas'}
           aria-label="Toggle canvas theme"
-          className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="flex items-center justify-center rounded-lg min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
           {darkCanvas ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
@@ -995,20 +1007,20 @@ export default function App() {
           onClick={() => setHelpOpen((h) => !h)}
           title="Shortcuts & Tips"
           aria-label="Shortcuts and help"
-          className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="flex items-center justify-center rounded-lg min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
           <HelpCircle className="h-4 w-4" />
         </button>
       </div>
 
       {/* Bottom-Right Zoom HUD */}
-      <div className="fixed bottom-4 right-4 z-30 flex items-center gap-1 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-lg p-1">
+      <div className="fixed bottom-[max(0.625rem,env(safe-area-inset-bottom))] sm:bottom-4 right-[max(0.625rem,env(safe-area-inset-right))] sm:right-4 z-30 flex items-center gap-0.5 sm:gap-1 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-lg p-1">
         <button
           type="button"
           onClick={() => zoomBy(1 / 1.2)}
           title="Zoom out"
           aria-label="Zoom out"
-          className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="flex items-center justify-center rounded-lg min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
           <Minus className="h-4 w-4" />
         </button>
@@ -1016,7 +1028,7 @@ export default function App() {
           type="button"
           onClick={() => setViewport((vp) => ({ ...vp, zoom: 1 }))}
           title="Reset zoom to 100%"
-          className="px-2 py-1 rounded-lg text-xs font-mono-tabular font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors min-w-[52px] text-center"
+          className="px-1.5 sm:px-2 py-1 min-h-[34px] sm:min-h-0 rounded-lg text-xs font-mono-tabular font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors min-w-[44px] sm:min-w-[52px] text-center"
         >
           {Math.round(viewport.zoom * 100)}%
         </button>
@@ -1025,7 +1037,7 @@ export default function App() {
           onClick={() => zoomBy(1.2)}
           title="Zoom in"
           aria-label="Zoom in"
-          className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="flex items-center justify-center rounded-lg min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -1035,7 +1047,7 @@ export default function App() {
           onClick={fitToContent}
           title="Fit all content to view"
           aria-label="Fit to content"
-          className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="flex items-center justify-center rounded-lg min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
           <Maximize2 className="h-4 w-4" />
         </button>
@@ -1043,7 +1055,7 @@ export default function App() {
 
       {/* Shortcuts Popover */}
       {helpOpen && (
-        <div className="fixed bottom-16 left-4 z-40 w-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-4">
+        <div className="fixed bottom-16 left-[max(0.625rem,env(safe-area-inset-left))] sm:left-4 z-40 w-[min(20rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
               Canvas Shortcuts
@@ -1057,33 +1069,33 @@ export default function App() {
             </button>
           </div>
           <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <span>Pan infinite canvas</span>
-              <span className="font-mono-tabular text-slate-400">Space + Drag / H</span>
+              <span className="font-mono-tabular text-slate-400 shrink-0">Space + Drag / H</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <span>Zoom</span>
-              <span className="font-mono-tabular text-slate-400">Ctrl + Scroll / Pinch</span>
+              <span className="font-mono-tabular text-slate-400 shrink-0">Ctrl + Scroll / Pinch</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <span>Stylus / Pen / Highlighter</span>
-              <span className="font-mono-tabular text-slate-400">P / M</span>
+              <span className="font-mono-tabular text-slate-400 shrink-0">P / M</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <span>Shapes (Rect, Diamond, Ellipse, Sticky)</span>
-              <span className="font-mono-tabular text-slate-400">R / D / O / S</span>
+              <span className="font-mono-tabular text-slate-400 shrink-0">R / D / O / S</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <span>Snapping Arrow / Text</span>
-              <span className="font-mono-tabular text-slate-400">A / T</span>
+              <span className="font-mono-tabular text-slate-400 shrink-0">A / T</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <span>Edit text inside shape or arrow label</span>
-              <span className="font-mono-tabular text-slate-400">Double-click</span>
+              <span className="font-mono-tabular text-slate-400 shrink-0">Double-tap / click</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <span>Duplicate / Undo / Redo</span>
-              <span className="font-mono-tabular text-slate-400">Ctrl+D / Z / Shift+Z</span>
+              <span className="font-mono-tabular text-slate-400 shrink-0">Ctrl+D / Z / Shift+Z</span>
             </div>
           </div>
         </div>
@@ -1093,7 +1105,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-16 left-1/2 -translate-x-1/2 z-50 rounded-lg px-4 py-2 text-xs font-medium shadow-lg border transition-all ${
+          className={`fixed bottom-16 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] text-center rounded-lg px-4 py-2 text-xs font-medium shadow-lg border transition-all ${
             toast.tone === 'error'
               ? 'bg-red-600 text-white border-red-700'
               : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200'

@@ -200,7 +200,7 @@ export const PropertiesBar: React.FC<PropertiesBarProps> = ({
     <div
       role="region"
       aria-label="Element and tool properties"
-      className="fixed top-[68px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-lg px-3 py-1.5 max-w-[92vw] overflow-x-auto"
+      className="fixed z-30 flex items-center gap-2 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-lg px-2.5 sm:px-3 py-1.5 overflow-x-auto no-scrollbar top-[58px] [@media(min-height:560px)]:top-[64px] left-1/2 -translate-x-1/2 max-w-[calc(100vw-1.25rem)] sm:max-w-[92vw] [@media(max-height:560px)]:top-[54px] [@media(max-height:560px)]:left-[calc(max(0.625rem,env(safe-area-inset-left))+6.25rem)] [@media(max-height:560px)]:right-[max(0.625rem,env(safe-area-inset-right))] [@media(max-height:560px)]:translate-x-0 [@media(max-height:560px)]:w-fit [@media(max-height:560px)]:max-w-full [@media(max-height:560px)]:mx-auto"
     >
       {/* Ink / Stroke / Text Color Swatches */}
       <div className="flex items-center gap-1.5 shrink-0">
@@ -231,7 +231,7 @@ export const PropertiesBar: React.FC<PropertiesBarProps> = ({
                   handleStrokeColorPick(c.value);
                 }
               }}
-              className={`h-5 w-5 rounded-full border transition-transform ${
+              className={`h-6 w-6 sm:h-5 sm:w-5 rounded-full border transition-transform ${
                 isCurrent
                   ? 'scale-110 ring-2 ring-blue-500 ring-offset-1 dark:ring-offset-slate-900 border-white'
                   : 'border-slate-300 dark:border-slate-600 hover:scale-105'
@@ -259,7 +259,7 @@ export const PropertiesBar: React.FC<PropertiesBarProps> = ({
                   title={c.label}
                   aria-label={`Fill ${c.label}`}
                   onClick={() => handleFillColorPick(c.value)}
-                  className={`h-5 w-5 rounded-md border transition-transform ${
+                  className={`h-6 w-6 sm:h-5 sm:w-5 rounded-md border transition-transform ${
                     isCurrent
                       ? 'scale-110 ring-2 ring-blue-500 ring-offset-1 dark:ring-offset-slate-900 border-slate-400'
                       : 'border-slate-300 dark:border-slate-600 hover:scale-105'

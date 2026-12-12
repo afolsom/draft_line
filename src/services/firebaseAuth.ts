@@ -67,6 +67,19 @@ export const googleSignIn = async (): Promise<{
     }
     cachedAccessToken = credential.accessToken;
     return { user: result.user, accessToken: cachedAccessToken };
+  } catch (error: unknown) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: string }).code === 'auth/unauthorized-domain'
+    ) {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      throw new Error(
+        `Google Sign-In is not yet authorized for "${host}". Add "${host}" to Authorized Domains in your Google Cloud / Firebase Auth settings.`
+      );
+    }
+    throw error;
   } finally {
     isSigningIn = false;
   }

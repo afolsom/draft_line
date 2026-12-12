@@ -187,6 +187,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
   const arrowInputRef = useRef<HTMLInputElement>(null);
   const activeTouchesRef = useRef<Map<number, Point>>(new Map());
   const pinchStateRef = useRef<{ dist: number; mid: Point; viewport: Viewport } | null>(null);
+  const lastTapRef = useRef<{ elementId: string; time: number; point: Point } | null>(null);
 
   const elementsById = useMemo(
     () => new Map<string, BoardElement>(elements.map((e) => [e.id, e])),
@@ -937,6 +938,30 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
         const currentSnapshot = elements;
         onPreviewElements(() => interaction.initialElements);
         onCommitElements(() => currentSnapshot, true);
+        lastTapRef.current = null;
+      } else if (e.pointerType !== 'mouse' && interaction.movingIds.size === 1) {
+        const elId = Array.from(interaction.movingIds)[0];
+        const sp = getLocalScreenPoint(e.clientX, e.clientY);
+        const now = Date.now();
+        const prevTap = lastTapRef.current;
+        if (
+          prevTap &&
+          prevTap.elementId === elId &&
+          now - prevTap.time < 380 &&
+          Math.hypot(sp.x - prevTap.point.x, sp.y - prevTap.point.y) < 32
+        ) {
+          lastTapRef.current = null;
+          const target = elementsById.get(elId);
+          if (target) {
+            if (target.type === 'shape' || target.type === 'text') {
+              startTextEditing(target);
+            } else if (target.type === 'arrow') {
+              onRequestEditArrowLabel(target.id);
+            }
+          }
+        } else {
+          lastTapRef.current = { elementId: elId, time: now, point: sp };
+        }
       }
     } else if (interaction.type === 'resize-element') {
       if (interaction.hasResized) {
@@ -1606,7 +1631,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
                 left: `${screenX}px`,
                 top: `${screenY}px`,
               }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full bg-white dark:bg-slate-800 border border-blue-400 text-blue-600 dark:text-blue-300 shadow-sm hover:bg-blue-600 hover:text-white hover:scale-110 transition-all z-20"
+              className="absolute -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center rounded-full bg-white dark:bg-slate-800 border border-blue-400 text-blue-600 dark:text-blue-300 shadow-sm hover:bg-blue-600 hover:text-white hover:scale-110 transition-all z-20"
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
