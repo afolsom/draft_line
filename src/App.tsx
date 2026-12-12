@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { User } from 'firebase/auth';
 import {
-  Cloud,
   Download,
   FilePlus2,
+  FolderOpen,
   Grid3X3,
   HelpCircle,
   Magnet,
@@ -18,8 +17,6 @@ import {
 import {
   BoardDocument,
   BoardElement,
-  DriveFileItem,
-  DriveFolder,
   GridStyle,
   ShapeKind,
   ToolDefaults,
@@ -29,16 +26,22 @@ import {
 import { BoardCanvas } from './components/BoardCanvas';
 import { Toolbar } from './components/Toolbar';
 import { PropertiesBar } from './components/PropertiesBar';
-import { DriveModal } from './components/DriveModal';
+import { LocalFolderModal } from './components/LocalFolderModal';
 import { ExportModal } from './components/ExportModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { clearAccessToken, googleSignIn, initAuth, logout } from './services/firebaseAuth';
 import {
-  createFileInDriveFolder,
-  downloadDriveFileText,
-  DriveApiError,
-  updateFileInDrive,
-} from './services/googleDrive';
+  checkFileExistsInDirectory,
+  clearSavedDirectoryHandle,
+  ensureFolderPermission,
+  FSDirectoryHandle,
+  loadSavedDirectoryHandle,
+  pickDesktopDirectory,
+  queryFolderPermission,
+  readTextFileFromDirectory,
+  saveDirectoryHandle,
+  writeFileToDirectory,
+} from './services/localFolder';
+import { triggerBlobDownload } from './utils/exportCanvas';
 import { getCombinedBounds } from './utils/geometry';
 
 const LOCAL_STORAGE_KEY = 'draftline_board_v1';
@@ -208,7 +211,6 @@ function loadInitialBoard(): {
   elements: BoardElement[];
   viewport: Viewport;
   gridStyle: GridStyle;
-  driveFolder: DriveFolder;
 } {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
@@ -220,10 +222,6 @@ function loadInitialBoard(): {
           elements: parsed.elements,
           viewport: parsed.viewport || { x: 0, y: 0, zoom: 1 },
           gridStyle: parsed.gridStyle || 'dots',
-          driveFolder:
-            parsed.driveFolderId && parsed.driveFolderName
-              ? { id: parsed.driveFolderId, name: parsed.driveFolderName }
-              : { id: 'root', name: 'My Drive' },
         };
       }
     }
@@ -235,7 +233,6 @@ function loadInitialBoard(): {
     elements: createStarterElements(),
     viewport: { x: 80, y: 40, zoom: 1 },
     gridStyle: 'dots',
-    driveFolder: { id: 'root', name: 'My Drive' },
   };
 }
 
@@ -259,21 +256,21 @@ export default function App() {
   const [editingArrowLabelId, setEditingArrowLabelId] = useState<string | null>(null);
 
   // Modals & notifications
-  const [driveModalOpen, setDriveModalOpen] = useState(false);
+  const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [confirmQuickOverwrite, setConfirmQuickOverwrite] = useState(false);
+  const [confirmQuickOverwriteName, setConfirmQuickOverwriteName] = useState<string | null>(null);
   const [isQuickSaving, setIsQuickSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'info' | 'error' } | null>(null);
 
-  // Firebase Auth & Google Drive state (token kept strictly in memory)
-  const [user, setUser] = useState<User | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [needsAuth, setNeedsAuth] = useState(true);
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [selectedDriveFolder, setSelectedDriveFolder] = useState<DriveFolder>(initial.driveFolder);
-  const [linkedDriveFileId, setLinkedDriveFileId] = useState<string | null>(null);
-  const [linkedDriveFileName, setLinkedDriveFileName] = useState<string | null>(null);
+  // Local desktop folder state
+  const [rootFolderHandle, setRootFolderHandle] = useState<FSDirectoryHandle | null>(null);
+  const [folderBreadcrumbs, setFolderBreadcrumbs] = useState<FSDirectoryHandle[]>([]);
+  const [hasFolderPermission, setHasFolderPermission] = useState(false);
+  const [linkedLocalFileName, setLinkedLocalFileName] = useState<string | null>(null);
+
+  const activeFolderHandle =
+    folderBreadcrumbs[folderBreadcrumbs.length - 1] ?? rootFolderHandle;
 
   const elementsRef = useRef(elements);
   elementsRef.current = elements;
@@ -297,24 +294,24 @@ export default function App() {
     }
   }, [darkCanvas]);
 
-  // Initialize Firebase Auth listener
+  // Restore saved local folder handle from IndexedDB if available
   useEffect(() => {
-    const unsub = initAuth(
-      (authUser, token) => {
-        setUser(authUser);
-        setAccessToken(token);
-        setNeedsAuth(false);
-      },
-      (authUser) => {
-        setUser(authUser);
-        setAccessToken(null);
-        setNeedsAuth(true);
-      }
-    );
-    return () => unsub();
+    let active = true;
+    (async () => {
+      const saved = await loadSavedDirectoryHandle();
+      if (!active || !saved) return;
+      const perm = await queryFolderPermission(saved);
+      if (!active) return;
+      setRootFolderHandle(saved);
+      setFolderBreadcrumbs([saved]);
+      setHasFolderPermission(perm === 'granted');
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Local auto-save (never saves auth tokens)
+  // Browser local auto-save
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
@@ -325,8 +322,8 @@ export default function App() {
           viewport,
           gridStyle,
           updatedAt: new Date().toISOString(),
-          driveFolderId: selectedDriveFolder.id,
-          driveFolderName: selectedDriveFolder.name,
+          localFileName: linkedLocalFileName,
+          localFolderName: activeFolderHandle?.name ?? null,
         };
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(docToPersist));
       } catch {
@@ -334,7 +331,7 @@ export default function App() {
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [title, elements, viewport, gridStyle, selectedDriveFolder]);
+  }, [title, elements, viewport, gridStyle, linkedLocalFileName, activeFolderHandle]);
 
   const currentDocument: BoardDocument = useMemo(
     () => ({
@@ -344,20 +341,10 @@ export default function App() {
       viewport,
       gridStyle,
       updatedAt: new Date().toISOString(),
-      driveFileId: linkedDriveFileId,
-      driveFileName: linkedDriveFileName,
-      driveFolderId: selectedDriveFolder.id,
-      driveFolderName: selectedDriveFolder.name,
+      localFileName: linkedLocalFileName,
+      localFolderName: activeFolderHandle?.name ?? null,
     }),
-    [
-      title,
-      elements,
-      viewport,
-      gridStyle,
-      linkedDriveFileId,
-      linkedDriveFileName,
-      selectedDriveFolder,
-    ]
+    [title, elements, viewport, gridStyle, linkedLocalFileName, activeFolderHandle]
   );
 
   // History management
@@ -647,92 +634,41 @@ export default function App() {
     });
   }, [elements]);
 
-  // Auth handlers
-  const handleDriveLogin = async () => {
-    setIsLoggingIn(true);
-    try {
-      const res = await googleSignIn();
-      setUser(res.user);
-      setAccessToken(res.accessToken);
-      setNeedsAuth(false);
-      notify(`Connected to Google Drive as ${res.user.email || res.user.displayName}.`);
-    } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : 'Google sign-in failed.', 'error');
-    } finally {
-      setIsLoggingIn(false);
+  // Local desktop folder handlers
+  const handlePickLocalFolder = async () => {
+    const picked = await pickDesktopDirectory();
+    if (!picked) return;
+    await saveDirectoryHandle(picked);
+    setRootFolderHandle(picked);
+    setFolderBreadcrumbs([picked]);
+    setHasFolderPermission(true);
+    setLinkedLocalFileName(null);
+    notify(`Connected local folder "${picked.name}".`);
+  };
+
+  const handleReconnectFolderPermission = async (): Promise<boolean> => {
+    if (!rootFolderHandle) return false;
+    const granted = await ensureFolderPermission(rootFolderHandle, true);
+    setHasFolderPermission(granted);
+    if (granted) {
+      notify(`Reconnected "${rootFolderHandle.name}".`);
+    } else {
+      notify('Folder permission was not granted.', 'error');
     }
+    return granted;
   };
 
-  const handleDriveLogout = async () => {
-    await logout();
-    setUser(null);
-    setAccessToken(null);
-    setNeedsAuth(true);
-    setLinkedDriveFileId(null);
-    setLinkedDriveFileName(null);
-    notify('Signed out of Google Drive.');
+  const handleDisconnectLocalFolder = async () => {
+    await clearSavedDirectoryHandle();
+    setRootFolderHandle(null);
+    setFolderBreadcrumbs([]);
+    setHasFolderPermission(false);
+    setLinkedLocalFileName(null);
+    notify('Disconnected local folder.');
   };
 
-  const handleDriveAuthError = useCallback(
-    (err: unknown) => {
-      if (err instanceof DriveApiError && err.status === 401) {
-        clearAccessToken();
-        setAccessToken(null);
-        setNeedsAuth(true);
-        notify('Google Drive session expired. Please sign in again.', 'error');
-        setDriveModalOpen(true);
-        return true;
-      }
-      return false;
-    },
-    [notify]
-  );
-
-  const handleSaveNewToDrive = async (folder: DriveFolder, fileName: string) => {
-    if (!accessToken) return;
-    const finalName = fileName.endsWith('.json') ? fileName : `${fileName}.draftline.json`;
-    const payload: BoardDocument = {
-      ...currentDocument,
-      driveFolderId: folder.id,
-      driveFolderName: folder.name,
-    };
-    try {
-      const created = await createFileInDriveFolder(accessToken, {
-        name: finalName,
-        mimeType: 'application/json',
-        content: JSON.stringify(payload, null, 2),
-        folderId: folder.id,
-      });
-      setLinkedDriveFileId(created.id);
-      setLinkedDriveFileName(created.name);
-      setSelectedDriveFolder(folder);
-      notify(`Saved "${created.name}" to "${folder.name}".`);
-    } catch (err) {
-      if (!handleDriveAuthError(err)) throw err;
-    }
-  };
-
-  const handleUpdateExistingInDrive = async (fileId: string, fileName: string) => {
-    if (!accessToken) return;
-    const finalName = fileName.endsWith('.json') ? fileName : `${fileName}.draftline.json`;
-    try {
-      const updated = await updateFileInDrive(accessToken, fileId, {
-        name: finalName,
-        mimeType: 'application/json',
-        content: JSON.stringify(currentDocument, null, 2),
-      });
-      setLinkedDriveFileId(updated.id);
-      setLinkedDriveFileName(updated.name);
-      notify(`Updated "${updated.name}" in Google Drive.`);
-    } catch (err) {
-      if (!handleDriveAuthError(err)) throw err;
-    }
-  };
-
-  const handleOpenBoardFromDrive = async (file: DriveFileItem) => {
-    if (!accessToken) return;
-    try {
-      const text = await downloadDriveFileText(accessToken, file.id);
+  const loadBoardFromJsonText = useCallback(
+    (text: string, fileName: string, sourceLabel: string) => {
       const parsed = JSON.parse(text) as Partial<BoardDocument>;
       if (!Array.isArray(parsed.elements)) {
         throw new Error('Selected file is not a valid Draftline board.');
@@ -740,70 +676,121 @@ export default function App() {
       setHistoryPast((past) => [...past.slice(-49), elementsRef.current]);
       setHistoryFuture([]);
       setElements(parsed.elements);
-      setTitle(parsed.title || file.name.replace(/\.draftline\.json$|\.json$/i, ''));
+      setTitle(parsed.title || fileName.replace(/\.draftline\.json$|\.json$/i, ''));
       if (parsed.viewport) setViewport(parsed.viewport);
       if (parsed.gridStyle) setGridStyle(parsed.gridStyle);
-      setLinkedDriveFileId(file.id);
-      setLinkedDriveFileName(file.name);
+      setLinkedLocalFileName(fileName);
       setSelectedIds([]);
-      setDriveModalOpen(false);
-      notify(`Opened "${file.name}" from Google Drive.`);
-    } catch (err: unknown) {
-      if (!handleDriveAuthError(err)) {
-        notify(err instanceof Error ? err.message : 'Could not open board file.', 'error');
+      setFolderModalOpen(false);
+      notify(`Opened "${fileName}" from ${sourceLabel}.`);
+    },
+    [notify]
+  );
+
+  const handleSaveToLocalFolder = async (fileName: string) => {
+    if (!activeFolderHandle) return;
+    const granted = await ensureFolderPermission(activeFolderHandle, true);
+    setHasFolderPermission(granted);
+    if (!granted) {
+      throw new Error('Write permission is required to save into this folder.');
+    }
+    const finalName = fileName.endsWith('.json') ? fileName : `${fileName}.draftline.json`;
+    const payload: BoardDocument = {
+      ...currentDocument,
+      localFileName: finalName,
+      localFolderName: activeFolderHandle.name,
+    };
+    await writeFileToDirectory(
+      activeFolderHandle,
+      finalName,
+      JSON.stringify(payload, null, 2)
+    );
+    setLinkedLocalFileName(finalName);
+    notify(`Saved "${finalName}" to "${activeFolderHandle.name}".`);
+  };
+
+  const handleOpenBoardFromFolder = async (fileName: string) => {
+    if (!activeFolderHandle) return;
+    try {
+      const granted = await ensureFolderPermission(activeFolderHandle, true);
+      setHasFolderPermission(granted);
+      if (!granted) {
+        notify('Folder read permission is required.', 'error');
+        return;
       }
+      const text = await readTextFileFromDirectory(activeFolderHandle, fileName);
+      loadBoardFromJsonText(text, fileName, `"${activeFolderHandle.name}"`);
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Could not open board file.', 'error');
     }
   };
 
-  const handleSaveExportToDrive = async (blob: Blob, filename: string, mimeType: string) => {
-    if (!accessToken) {
-      setDriveModalOpen(true);
+  const handleImportJsonFile = async (file: File) => {
+    try {
+      const text = await file.text();
+      loadBoardFromJsonText(text, file.name, 'your device');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Could not import board file.', 'error');
+    }
+  };
+
+  const handleDownloadBoardJson = (fileName: string) => {
+    const finalName = fileName.endsWith('.json') ? fileName : `${fileName}.draftline.json`;
+    const blob = new Blob([JSON.stringify(currentDocument, null, 2)], {
+      type: 'application/json',
+    });
+    triggerBlobDownload(blob, finalName);
+    notify(`Downloaded "${finalName}".`);
+  };
+
+  const handleSaveExportToLocalFolder = async (blob: Blob, filename: string) => {
+    if (!activeFolderHandle) {
+      setFolderModalOpen(true);
       return;
     }
-    try {
-      const uploaded = await createFileInDriveFolder(accessToken, {
-        name: filename,
-        mimeType,
-        content: blob,
-        folderId: selectedDriveFolder.id,
-      });
-      notify(`Saved "${uploaded.name}" to Google Drive folder "${selectedDriveFolder.name}".`);
-    } catch (err) {
-      if (!handleDriveAuthError(err)) throw err;
+    const granted = await ensureFolderPermission(activeFolderHandle, true);
+    setHasFolderPermission(granted);
+    if (!granted) {
+      throw new Error('Write permission is required to save into this folder.');
     }
+    await writeFileToDirectory(activeFolderHandle, filename, blob);
+    notify(`Saved "${filename}" to local folder "${activeFolderHandle.name}".`);
   };
 
   const handleQuickSave = async () => {
-    if (!accessToken || needsAuth) {
-      setDriveModalOpen(true);
+    if (!activeFolderHandle) {
+      setFolderModalOpen(true);
       return;
     }
-    if (linkedDriveFileId) {
-      setConfirmQuickOverwrite(true);
+    const granted = await ensureFolderPermission(activeFolderHandle, true);
+    setHasFolderPermission(granted);
+    if (!granted) {
+      setFolderModalOpen(true);
+      return;
+    }
+    const targetName =
+      linkedLocalFileName || `${(title || 'Untitled Board').trim()}.draftline.json`;
+    const exists = await checkFileExistsInDirectory(activeFolderHandle, targetName);
+    if (exists) {
+      setConfirmQuickOverwriteName(targetName);
       return;
     }
     setIsQuickSaving(true);
     try {
-      await handleSaveNewToDrive(
-        selectedDriveFolder,
-        `${(title || 'Untitled Board').trim()}.draftline.json`
-      );
+      await handleSaveToLocalFolder(targetName);
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : 'Save to Google Drive failed.', 'error');
+      notify(err instanceof Error ? err.message : 'Save to local folder failed.', 'error');
     } finally {
       setIsQuickSaving(false);
     }
   };
 
   const handleConfirmQuickOverwrite = async () => {
-    if (!linkedDriveFileId) return;
+    if (!confirmQuickOverwriteName) return;
     setIsQuickSaving(true);
     try {
-      await handleUpdateExistingInDrive(
-        linkedDriveFileId,
-        linkedDriveFileName || `${(title || 'Untitled Board').trim()}.draftline.json`
-      );
-      setConfirmQuickOverwrite(false);
+      await handleSaveToLocalFolder(confirmQuickOverwriteName);
+      setConfirmQuickOverwriteName(null);
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : 'Update failed.', 'error');
     } finally {
@@ -819,8 +806,7 @@ export default function App() {
     setElements([]);
     setSelectedIds([]);
     setTitle('Untitled Board');
-    setLinkedDriveFileId(null);
-    setLinkedDriveFileName(null);
+    setLinkedLocalFileName(null);
     setViewport({ x: 0, y: 0, zoom: 1 });
     notify('Started a blank board (Undo to restore previous).');
   };
@@ -849,9 +835,9 @@ export default function App() {
             className="min-w-[56px] w-full max-w-[130px] sm:max-w-[260px] rounded-md px-1.5 sm:px-2 py-1 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 truncate"
           />
           <span className="hidden md:inline text-xs text-slate-400 dark:text-slate-500 whitespace-nowrap truncate max-w-[220px]">
-            {accessToken && !needsAuth
-              ? `Drive · ${selectedDriveFolder.name}`
-              : 'Saved locally'}
+            {activeFolderHandle
+              ? `Folder · ${activeFolderHandle.name}`
+              : 'Saved in browser'}
           </span>
         </div>
 
@@ -869,34 +855,34 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => setDriveModalOpen(true)}
-            title="Google Drive Storage"
+            onClick={() => setFolderModalOpen(true)}
+            title="Local Desktop Folder"
             className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 sm:px-3 min-h-[36px] py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
           >
-            <Cloud className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+            <FolderOpen className="h-3.5 w-3.5 text-blue-600 shrink-0" />
             <span className="max-w-[72px] sm:max-w-[160px] truncate">
-              {accessToken && !needsAuth ? (
-                selectedDriveFolder.name
+              {activeFolderHandle ? (
+                activeFolderHandle.name
               ) : (
                 <>
-                  <span className="sm:hidden">Drive</span>
-                  <span className="hidden sm:inline">Google Drive</span>
+                  <span className="sm:hidden">Folder</span>
+                  <span className="hidden sm:inline">Local Folder</span>
                 </>
               )}
             </span>
           </button>
 
-          {accessToken && !needsAuth && (
+          {activeFolderHandle && (
             <button
               type="button"
               onClick={handleQuickSave}
               disabled={isQuickSaving}
-              title="Save to Google Drive"
+              title="Save to Local Folder"
               className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-2.5 sm:px-3 min-h-[36px] py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5 shrink-0" />
               <span className="sm:hidden">{isQuickSaving ? '...' : 'Save'}</span>
-              <span className="hidden sm:inline">{isQuickSaving ? 'Saving...' : 'Save to Drive'}</span>
+              <span className="hidden sm:inline">{isQuickSaving ? 'Saving...' : 'Save to Folder'}</span>
             </button>
           )}
 
@@ -1115,24 +1101,24 @@ export default function App() {
         </div>
       )}
 
-      {/* Google Drive Modal */}
-      <DriveModal
-        open={driveModalOpen}
-        onClose={() => setDriveModalOpen(false)}
-        user={user}
-        accessToken={accessToken}
-        needsAuth={needsAuth}
-        isLoggingIn={isLoggingIn}
-        onLogin={handleDriveLogin}
-        onLogout={handleDriveLogout}
-        selectedFolder={selectedDriveFolder}
-        onSelectFolder={(folder) => setSelectedDriveFolder(folder)}
+      {/* Local Desktop Folder Modal */}
+      <LocalFolderModal
+        open={folderModalOpen}
+        onClose={() => setFolderModalOpen(false)}
+        rootFolderHandle={rootFolderHandle}
+        activeFolderHandle={activeFolderHandle}
+        breadcrumbs={folderBreadcrumbs}
+        hasPermission={hasFolderPermission}
         boardTitle={title}
-        linkedDriveFileId={linkedDriveFileId}
-        linkedDriveFileName={linkedDriveFileName}
-        onSaveNewToDrive={handleSaveNewToDrive}
-        onUpdateExistingInDrive={handleUpdateExistingInDrive}
-        onOpenBoardFromDrive={handleOpenBoardFromDrive}
+        linkedFileName={linkedLocalFileName}
+        onPickFolder={handlePickLocalFolder}
+        onReconnectPermission={handleReconnectFolderPermission}
+        onDisconnectFolder={handleDisconnectLocalFolder}
+        onNavigateBreadcrumbs={setFolderBreadcrumbs}
+        onSaveToFolder={handleSaveToLocalFolder}
+        onOpenBoardFromFolder={handleOpenBoardFromFolder}
+        onImportJsonFile={handleImportJsonFile}
+        onDownloadBoardJson={handleDownloadBoardJson}
         onNotify={notify}
       />
 
@@ -1142,25 +1128,25 @@ export default function App() {
         onClose={() => setExportModalOpen(false)}
         document={currentDocument}
         darkCanvas={darkCanvas}
-        isDriveConnected={Boolean(accessToken && !needsAuth)}
-        selectedDriveFolder={selectedDriveFolder}
-        onSaveExportToDrive={handleSaveExportToDrive}
-        onOpenDriveConnect={() => {
+        hasLocalFolder={Boolean(activeFolderHandle)}
+        localFolderName={activeFolderHandle?.name ?? null}
+        onSaveExportToLocalFolder={handleSaveExportToLocalFolder}
+        onOpenLocalFolderConnect={() => {
           setExportModalOpen(false);
-          setDriveModalOpen(true);
+          setFolderModalOpen(true);
         }}
         onNotify={notify}
       />
 
       {/* Mandatory Confirmation Dialog for Quick-Save Overwrite */}
       <ConfirmDialog
-        open={confirmQuickOverwrite}
-        title="Overwrite existing Google Drive file?"
-        description={`This will update "${linkedDriveFileName || title}" in your Google Drive folder "${selectedDriveFolder.name}" with your latest canvas changes.`}
-        confirmLabel="Update File"
+        open={Boolean(confirmQuickOverwriteName)}
+        title="Overwrite existing local file?"
+        description={`This will replace "${confirmQuickOverwriteName || title}" in your local folder "${activeFolderHandle?.name ?? 'selected folder'}" with your latest canvas changes.`}
+        confirmLabel="Overwrite File"
         isBusy={isQuickSaving}
         onConfirm={handleConfirmQuickOverwrite}
-        onCancel={() => setConfirmQuickOverwrite(false)}
+        onCancel={() => setConfirmQuickOverwriteName(null)}
       />
     </div>
   );

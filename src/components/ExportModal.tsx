@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Download, FolderUp, X } from 'lucide-react';
 import {
   BoardDocument,
-  DriveFolder,
   ExportArea,
   ExportFormat,
   ExportOptions,
@@ -19,10 +18,10 @@ interface ExportModalProps {
   onClose: () => void;
   document: BoardDocument;
   darkCanvas: boolean;
-  isDriveConnected: boolean;
-  selectedDriveFolder: DriveFolder;
-  onSaveExportToDrive: (blob: Blob, filename: string, mimeType: string) => Promise<void>;
-  onOpenDriveConnect: () => void;
+  hasLocalFolder: boolean;
+  localFolderName: string | null;
+  onSaveExportToLocalFolder: (blob: Blob, filename: string) => Promise<void>;
+  onOpenLocalFolderConnect: () => void;
   onNotify: (msg: string, tone?: 'info' | 'error') => void;
 }
 
@@ -31,10 +30,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onClose,
   document: doc,
   darkCanvas,
-  isDriveConnected,
-  selectedDriveFolder,
-  onSaveExportToDrive,
-  onOpenDriveConnect,
+  hasLocalFolder,
+  localFolderName,
+  onSaveExportToLocalFolder,
+  onOpenLocalFolderConnect,
   onNotify,
 }) => {
   const [format, setFormat] = useState<ExportFormat>('png');
@@ -43,7 +42,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [includeBackground, setIncludeBackground] = useState(true);
   const [includeGrid, setIncludeGrid] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string>('');
-  const [busyAction, setBusyAction] = useState<'download' | 'drive' | null>(null);
+  const [busyAction, setBusyAction] = useState<'download' | 'folder' | null>(null);
 
   const options: ExportOptions = useMemo(
     () => ({
@@ -104,19 +103,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
   };
 
-  const handleSaveToDrive = async () => {
-    if (!isDriveConnected) {
-      onOpenDriveConnect();
+  const handleSaveToLocalFolder = async () => {
+    if (!hasLocalFolder) {
+      onOpenLocalFolderConnect();
       return;
     }
-    setBusyAction('drive');
+    setBusyAction('folder');
     try {
-      const { blob, mimeType, extension } = await generateExportBlob(doc, options, viewportSize);
+      const { blob, extension } = await generateExportBlob(doc, options, viewportSize);
       const filename = `${safeBaseName}.${extension}`;
-      await onSaveExportToDrive(blob, filename, mimeType);
+      await onSaveExportToLocalFolder(blob, filename);
       onClose();
     } catch (err: unknown) {
-      onNotify(err instanceof Error ? err.message : 'Failed to upload export to Drive.', 'error');
+      onNotify(
+        err instanceof Error ? err.message : 'Failed to save export to local folder.',
+        'error'
+      );
     } finally {
       setBusyAction(null);
     }
@@ -142,7 +144,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               Export Board
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Download as PNG, JPEG, or PDF — or save directly to Google Drive
+              Download as PNG, JPEG, or PDF — or save directly to your local folder
             </p>
           </div>
           <button
@@ -290,17 +292,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 shrink-0">
           <button
             type="button"
-            onClick={handleSaveToDrive}
+            onClick={handleSaveToLocalFolder}
             disabled={busyAction !== null}
             className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap disabled:opacity-50"
           >
             <FolderUp className="h-4 w-4 text-blue-600" />
             <span>
-              {busyAction === 'drive'
-                ? 'Uploading...'
-                : isDriveConnected
-                  ? `Save to "${selectedDriveFolder.name}"`
-                  : 'Connect Drive to Save'}
+              {busyAction === 'folder'
+                ? 'Saving...'
+                : hasLocalFolder && localFolderName
+                  ? `Save to "${localFolderName}"`
+                  : 'Choose Local Folder'}
             </span>
           </button>
 

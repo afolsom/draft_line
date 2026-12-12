@@ -144,27 +144,15 @@ export interface BoardDocument {
   viewport: Viewport;
   gridStyle: GridStyle;
   updatedAt: string;
-  driveFileId?: string | null;
-  driveFileName?: string | null;
-  driveFolderId?: string | null;
-  driveFolderName?: string | null;
+  localFileName?: string | null;
+  localFolderName?: string | null;
 }
 
-export interface DriveFolder {
-  id: string;
+export interface LocalFolderEntry {
   name: string;
-  parents?: string[];
-  modifiedTime?: string;
-}
-
-export interface DriveFileItem {
-  id: string;
-  name: string;
-  mimeType: string;
-  modifiedTime?: string;
-  size?: string;
-  webViewLink?: string;
-  parents?: string[];
+  kind: 'file' | 'directory';
+  size?: number;
+  lastModified?: number;
 }
 
 export type ExportFormat = 'png' | 'jpeg' | 'pdf';
