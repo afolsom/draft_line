@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
   FilePlus2,
@@ -26,11 +26,16 @@ import {
 import { BoardCanvas } from './components/BoardCanvas';
 import { Toolbar } from './components/Toolbar';
 import { PropertiesBar } from './components/PropertiesBar';
-import { LocalFolderModal } from './components/LocalFolderModal';
-import { ExportModal } from './components/ExportModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+
+const LocalFolderModal = lazy(() =>
+  import('./components/LocalFolderModal').then((m) => ({ default: m.LocalFolderModal }))
+);
+const ExportModal = lazy(() =>
+  import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))
+);
 import {
   checkFileExistsInDirectory,
   clearSavedDirectoryHandle,
@@ -1109,41 +1114,49 @@ export default function App() {
       <OfflineIndicator />
 
       {/* Local Desktop Folder Modal */}
-      <LocalFolderModal
-        open={folderModalOpen}
-        onClose={() => setFolderModalOpen(false)}
-        rootFolderHandle={rootFolderHandle}
-        activeFolderHandle={activeFolderHandle}
-        breadcrumbs={folderBreadcrumbs}
-        hasPermission={hasFolderPermission}
-        boardTitle={title}
-        linkedFileName={linkedLocalFileName}
-        onPickFolder={handlePickLocalFolder}
-        onReconnectPermission={handleReconnectFolderPermission}
-        onDisconnectFolder={handleDisconnectLocalFolder}
-        onNavigateBreadcrumbs={setFolderBreadcrumbs}
-        onSaveToFolder={handleSaveToLocalFolder}
-        onOpenBoardFromFolder={handleOpenBoardFromFolder}
-        onImportJsonFile={handleImportJsonFile}
-        onDownloadBoardJson={handleDownloadBoardJson}
-        onNotify={notify}
-      />
+      {folderModalOpen && (
+        <Suspense fallback={null}>
+          <LocalFolderModal
+            open={folderModalOpen}
+            onClose={() => setFolderModalOpen(false)}
+            rootFolderHandle={rootFolderHandle}
+            activeFolderHandle={activeFolderHandle}
+            breadcrumbs={folderBreadcrumbs}
+            hasPermission={hasFolderPermission}
+            boardTitle={title}
+            linkedFileName={linkedLocalFileName}
+            onPickFolder={handlePickLocalFolder}
+            onReconnectPermission={handleReconnectFolderPermission}
+            onDisconnectFolder={handleDisconnectLocalFolder}
+            onNavigateBreadcrumbs={setFolderBreadcrumbs}
+            onSaveToFolder={handleSaveToLocalFolder}
+            onOpenBoardFromFolder={handleOpenBoardFromFolder}
+            onImportJsonFile={handleImportJsonFile}
+            onDownloadBoardJson={handleDownloadBoardJson}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
 
       {/* Export PNG/JPEG/PDF Modal */}
-      <ExportModal
-        open={exportModalOpen}
-        onClose={() => setExportModalOpen(false)}
-        document={currentDocument}
-        darkCanvas={darkCanvas}
-        hasLocalFolder={Boolean(activeFolderHandle)}
-        localFolderName={activeFolderHandle?.name ?? null}
-        onSaveExportToLocalFolder={handleSaveExportToLocalFolder}
-        onOpenLocalFolderConnect={() => {
-          setExportModalOpen(false);
-          setFolderModalOpen(true);
-        }}
-        onNotify={notify}
-      />
+      {exportModalOpen && (
+        <Suspense fallback={null}>
+          <ExportModal
+            open={exportModalOpen}
+            onClose={() => setExportModalOpen(false)}
+            document={currentDocument}
+            darkCanvas={darkCanvas}
+            hasLocalFolder={Boolean(activeFolderHandle)}
+            localFolderName={activeFolderHandle?.name ?? null}
+            onSaveExportToLocalFolder={handleSaveExportToLocalFolder}
+            onOpenLocalFolderConnect={() => {
+              setExportModalOpen(false);
+              setFolderModalOpen(true);
+            }}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
 
       {/* Mandatory Confirmation Dialog for Quick-Save Overwrite */}
       <ConfirmDialog

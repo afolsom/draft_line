@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import {
   ArrowElement,
   BoardDocument,
@@ -363,7 +362,8 @@ export async function generateExportBlob(
     return { blob, mimeType: 'image/jpeg', extension: 'jpg' };
   }
 
-  // PDF via jsPDF matching canvas aspect ratio
+  // PDF via dynamically loaded jsPDF matching canvas aspect ratio
+  const { jsPDF } = await import('jspdf');
   const imgData = canvas.toDataURL('image/png');
   const pxW = canvas.width;
   const pxH = canvas.height;

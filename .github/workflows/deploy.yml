@@ -27,7 +27,10 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        run: npm install
+
+      - name: Type-check application
+        run: npm run lint
 
       - name: Build static site
         run: npm run build
