@@ -850,8 +850,6 @@ export default function App() {
 
         {/* Right: Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto no-scrollbar">
-          <PWAInstallButton />
-
           <button
             type="button"
             onClick={handleNewBoard}
@@ -903,6 +901,8 @@ export default function App() {
             <Download className="h-3.5 w-3.5 shrink-0" />
             <span>Export</span>
           </button>
+
+          <PWAInstallButton />
         </div>
       </header>
 
