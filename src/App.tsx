@@ -29,6 +29,8 @@ import { PropertiesBar } from './components/PropertiesBar';
 import { LocalFolderModal } from './components/LocalFolderModal';
 import { ExportModal } from './components/ExportModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import {
   checkFileExistsInDirectory,
   clearSavedDirectoryHandle,
@@ -843,6 +845,8 @@ export default function App() {
 
         {/* Right: Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto no-scrollbar">
+          <PWAInstallButton />
+
           <button
             type="button"
             onClick={handleNewBoard}
@@ -1100,6 +1104,9 @@ export default function App() {
           {toast.message}
         </div>
       )}
+
+      {/* Offline connectivity badge */}
+      <OfflineIndicator />
 
       {/* Local Desktop Folder Modal */}
       <LocalFolderModal
